@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS AI</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #020914;
+  color: #00d9ff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+h1 {
+  letter-spacing: 7px;
+  text-shadow: 0 0 15px #00d9ff;
+}
+
+.arc {
+  width: 190px;
+  height: 190px;
+  border: 3px solid #00d9ff;
+  border-radius: 50%;
+  box-shadow: 0 0 25px #00aaff,
+              inset 0 0 25px #0077ff;
+  display: grid;
+  place-items: center;
+  margin: 25px;
+  animation: glow 2s infinite alternate;
+}
+
+.arc span { font-size: 65px; }
+
+@keyframes glow {
+  to {
+    box-shadow: 0 0 45px #00d9ff,
+                inset 0 0 35px #0077ff;
+  }
+}
+
+button {
+  background: transparent;
+  color: #00d9ff;
+  border: 2px solid #00d9ff;
+  padding: 15px 30px;
+  border-radius: 30px;
+  font-size: 17px;
+  margin: 10px;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+#status {
+  color: #fff;
+  margin: 15px;
+}
+
+#response {
+  color: #a4eaff;
+  padding: 15px;
+  max-width: 90%;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+</style>
+</head>
+
+<body>
+
+<h1>J.A.R.V.I.S</h1>
+<p>PERSONAL AI ASSISTANT</p>
+
+<div class="arc">
+  <span>◉</span>
+</div>
+
+<p id="status">SYSTEM STANDBY</p>
+
+<div id="response">
+  Awaiting your command...
+</div>
+
+<button id="activateBtn" onclick="startJarvis()">
+  ACTIVATE JARVIS
+</button>
+
+<script>
+const statusText = document.getElementById("status");
+const responseText = document.getElementById("response");
+const activateBtn = document.getElementById("activateBtn");
+
+function speak(text) {
+  responseText.innerText = text;
+
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  const voice = new SpeechSynthesisUtterance(text);
+
+  // Hindi response ke liye Hindi voice
+  voice.lang = /[\u0900-\u097F]/.test(text)
+    ? "hi-IN"
+    : "en-IN";
+
+  speechSynthesis.speak(voice);
+}
+
+function startJarvis() {
+  const Recognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    speak("Voice recognition is not supported here.");
+    return;
+  }
+
+  const recognition = new Recognition();
+
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  statusText.innerText = "LISTENING...";
+  activateBtn.disabled = true;
+
+  recognition.onresult = (event) => {
+    const command =
+      event.results[0][0].transcript.trim();
+
+    statusText.innerText = "PROCESSING...";
+
+    handleCommand(command);
+  };
+
+  recognition.onerror = (event) => {
+    statusText.innerText = "VOICE ERROR: " + event.error;
+    speak("Please try again.");
+    activateBtn.disabled = false;
+  };
+
+  recognition.onend = () => {
+    activateBtn.disabled = false;
+
+    if (statusText.innerText === "LISTENING...") {
+      statusText.innerText = "SYSTEM STANDBY";
+    }
+  };
+
+  try {
+    recognition.start();
+  } catch (error) {
+    statusText.innerText = "VOICE ERROR";
+    activateBtn.disabled = false;
+  }
+}
+
+async function askGemini(message) {
+  statusText.innerText = "JARVIS THINKING...";
+
+  try {
+    const response = await fetch(
+      "/.netlify/functions/gemini",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: message
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "AI connection failed."
+      );
+    }
+
+    if (!data.reply) {
+      throw new Error("Empty AI response.");
+    }
+
+    speak(data.reply);
+    statusText.innerText = "JARVIS ONLINE";
+
+  } catch (error) {
+    speak("Sorry sir, " + error.message);
+    statusText.innerText = "CONNECTION ERROR";
+  }
+}
+
+async function handleCommand(command) {
+  const lower = command.toLowerCase();
+
+  if (
+    lower.includes("hello") ||
+    lower.includes("नमस्ते")
+  ) {
+    speak("Hello sir. JARVIS is online.");
+  }
+
+  else if (
+    lower.includes("your name") ||
+    lower.includes("तुम्हारा नाम")
+  ) {
+    speak("I am JARVIS, your personal AI assistant.");
+  }
+
+  else if (
+    lower.includes("time") ||
+    lower.includes("समय")
+  ) {
+    speak(
+      "The current time is " +
+      new Date().toLocaleTimeString()
+    );
+  }
+
+  else if (lower.includes("youtube")) {
+    speak("Opening YouTube.");
+
+    setTimeout(() => {
+      window.open(
+        "https://www.youtube.com",
+        "_blank"
+      );
+    }, 800);
+  }
+
+  else {
+    await askGemini(command);
+  }
+
+  if (statusText.innerText !== "CONNECTION ERROR") {
+    statusText.innerText = "SYSTEM STANDBY";
+  }
+}
+</script>
+
+</body>
+</html>
+
+  
