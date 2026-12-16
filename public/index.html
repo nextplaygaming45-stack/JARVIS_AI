@@ -102,6 +102,19 @@ const statusText = document.getElementById("status");
 const responseText = document.getElementById("response");
 const activateBtn = document.getElementById("activateBtn");
 
+let availableVoices = [];
+
+function loadVoices() {
+  if ("speechSynthesis" in window) {
+    availableVoices = speechSynthesis.getVoices();
+  }
+}
+
+if ("speechSynthesis" in window) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+
 function speak(text) {
   responseText.innerText = text;
 
@@ -109,32 +122,34 @@ function speak(text) {
 
   speechSynthesis.cancel();
 
-const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(text);
 
-const isHindi = /[\u0900-\u097F]/.test(text);
-utterance.lang = isHindi ? "hi-IN" : "en-IN";
+  const isHindi = /[\u0900-\u097F]/.test(text);
+  const language = isHindi ? "hi" : "en";
 
-function setMaleVoice() {
+  utterance.lang = isHindi ? "hi-IN" : "en-IN";
+  utterance.rate = 0.95;
+  utterance.pitch = 0.85;
+  utterance.volume = 1;
+
   const voices = speechSynthesis.getVoices();
 
-  const selectedVoice = voices.find(v =>
-    /male|man|david|daniel|aarav/i.test(v.name) &&
-    v.lang.startsWith(isHindi ? "hi" : "en")
+  const matchingVoices = voices.filter(v =>
+    v.lang.toLowerCase().startsWith(language)
   );
 
-  if (selectedVoice) {
-    utterance.voice = selectedVoice;
+  const maleVoice = matchingVoices.find(v =>
+    /male|man|david|daniel|aarav|rishi/i.test(v.name)
+  );
+
+  const preferredVoice = maleVoice || matchingVoices[0];
+
+  if (preferredVoice) {
+    utterance.voice = preferredVoice;
   }
 
   speechSynthesis.speak(utterance);
 }
-
-if (speechSynthesis.getVoices().length) {
-  setMaleVoice();
-} else {
-  speechSynthesis.onvoiceschanged = setMaleVoice;
-}
-
 
 function startJarvis() {
   const Recognition =
@@ -274,5 +289,3 @@ async function handleCommand(command) {
 
 </body>
 </html>
-
-  
