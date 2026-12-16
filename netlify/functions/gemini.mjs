@@ -31,7 +31,7 @@ export default async (req) => {
     }
 
     const result = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
       {
         method: "POST",
         headers: {
@@ -39,15 +39,12 @@ export default async (req) => {
           "x-goog-api-key": apiKey
         },
         body: JSON.stringify({
-          system_instruction: {
-            parts: [{
-              text: "You are JARVIS, a helpful personal AI assistant. Reply naturally in the same language as the user. Support Hindi, English and Hinglish. Be clear and concise."
-            }]
-          },
-          contents: [{
-            role: "user",
-            parts: [{ text: message }]
-          }]
+          model: "gemini-3.5-flash-lite",
+          input:
+            "You are JARVIS, a helpful personal AI assistant. " +
+            "Reply naturally in the same language as the user. " +
+            "Support Hindi, English and Hinglish. " +
+            "Be clear and concise.\n\nUser: " + message
         })
       }
     );
@@ -56,15 +53,24 @@ export default async (req) => {
 
     if (!result.ok) {
       return Response.json(
-        { error: data.error?.message || "Gemini request failed." },
+        {
+          error:
+            data.error?.message ||
+            "Gemini request failed."
+        },
         { status: result.status }
       );
     }
 
     const reply =
-      data.candidates?.[0]?.content?.parts
-        ?.map(part => part.text || "")
-        .join("\n") || "No response received.";
+      data.output_text ||
+      data.steps
+        ?.filter(step => step.type === "model_output")
+        ?.flatMap(step => step.content || [])
+        ?.filter(item => item.type === "text")
+        ?.map(item => item.text)
+        ?.join("\n") ||
+      "No response received.";
 
     return Response.json({ reply });
 
@@ -75,3 +81,4 @@ export default async (req) => {
     );
   }
 };
+
