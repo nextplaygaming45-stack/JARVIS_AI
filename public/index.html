@@ -109,15 +109,32 @@ function speak(text) {
 
   speechSynthesis.cancel();
 
-  const voice = new SpeechSynthesisUtterance(text);
+const utterance = new SpeechSynthesisUtterance(text);
 
-  // Hindi response ke liye Hindi voice
-  voice.lang = /[\u0900-\u097F]/.test(text)
-    ? "hi-IN"
-    : "en-IN";
+const isHindi = /[\u0900-\u097F]/.test(text);
+utterance.lang = isHindi ? "hi-IN" : "en-IN";
 
-  speechSynthesis.speak(voice);
+function setMaleVoice() {
+  const voices = speechSynthesis.getVoices();
+
+  const selectedVoice = voices.find(v =>
+    /male|man|david|daniel|aarav/i.test(v.name) &&
+    v.lang.startsWith(isHindi ? "hi" : "en")
+  );
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
+
+  speechSynthesis.speak(utterance);
 }
+
+if (speechSynthesis.getVoices().length) {
+  setMaleVoice();
+} else {
+  speechSynthesis.onvoiceschanged = setMaleVoice;
+}
+
 
 function startJarvis() {
   const Recognition =
